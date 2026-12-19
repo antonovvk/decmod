@@ -37,6 +37,9 @@ speeds up future sessions.
 | `ModularDecomposition/Strong.lean` | `IsStrong`, laminarity, `IsPerm`, `IsInterval`, `IsFactorizing`; complement invariance |
 | `ModularDecomposition/Tree.lean` | `Node`/`Kind` (mirror of `noeud`, `SERIE/PARALLELE/PREMIER`), spec `IsMDTree`; theorem `IsMDTree.isFactorizing` |
 | `ModularDecomposition/Checker.lean` | `BGraph n` (graphs on `Fin n` like `dm.c`), `ofEdges`, executable `isModuleB` proven equal to `IsModule`, examples checked by `decide` |
+| `ModularDecomposition/OrderedPartition.lean` | ordered partitions `List (List V)`, `pos`, `Before`; `before_of_split`: splitting a class only adds comparisons from the first half to the second |
+| `ModularDecomposition/Refinement.lean` | phase 1 (`algo1`): `Crosses`, `IsMFPO`, `CentredInv`, centre rule `centreInit`, pivot rule `PivotStep` (same orientation as `Raffiner`); theorems `centredInv_init`, `CentredInv.step`, `CentredInv.steps`, `IsMFPO.isFactorizing` |
+| `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
 `propext`, `Classical.choice`, `Quot.sound`.
@@ -54,6 +57,37 @@ Status: everything builds with no `sorry`; axioms used are only
 * The draft did not state that nodes are *strong* modules nor that all
   strong modules appear, nor what the labels mean; all are in `IsMDTree`.
 
+### Phase 1: what is proved
+
+For a centre `c`, the state is `L ++ [c] :: R`, where the classes of `L` hold
+non-neighbours of `c` and the classes of `R` hold neighbours of `c`.
+
+* `centredInv_init`: the centre rule `[N̄(c)] [c] [N(c)]` satisfies `CentredInv`.
+* `CentredInv.step`: one pivot step preserves `CentredInv`. The step is the
+  same as in `Raffiner`: a pivot `p ∉ X` splits `X`, and the neighbours of `p`
+  go left exactly when `X` lies between `c` and `p`.
+* `IsMFPO.isFactorizing`: an MFPO partition into singletons is a factorizing
+  permutation.
+
+**Finding.** Lemma 1 of the SWAT 2004 paper says the pivot rule preserves the
+MFPO property. MFPO on its own is not an inductive invariant. `tools/mfpo_check.py`
+finds counterexamples, for instance the path `0-1-3` plus an isolated vertex `2`,
+centre `2`, partition `[0,1] [3] [2]`, pivot `3`. These states cannot occur when
+the algorithm actually runs. The invariant that is preserved is MFPO **and**
+"no strong module avoiding `c` overlaps a class". This held in about 46k random
+checks, and it is what is proved in Lean.
+
+**Still open in phase 1.**
+
+1. *Relaunch*: when nothing more can be split, `algo1` picks a non-singleton
+   class `X`, which is then a module, and restarts inside it with a new centre.
+   The state then has the form `Pre ++ (L ++ [c] :: R) ++ Post`. The invariant
+   and the two step theorems have to be generalised to this context (with `X` a
+   module of `G`), or else stated for the induced subgraph `G[X]`.
+2. *Stability*: when no pivot splits anything, every class is a module.
+3. *Termination*, and the claim that the order in which `algo1` uses pivots
+   (Hopcroft-style `pivot`/`module` stacks) reaches a stable state.
+
 ## Roadmap
 
 1. **Partitive family theory** — symmetric difference of overlapping modules;
@@ -64,10 +98,9 @@ Status: everything builds with no `sorry`; axioms used are only
    factorizing permutation (fractures / parenthesizing, then removing
    artefacts, `typenoeud`) as a pure function and prove
    `IsFactorizing G σ → IsMDTree G (algo2 G σ)`.
-3. **Phase 1 (`algo1`)** — partition refinement with pivots
-   (`Raffiner`); invariant: every strong module not containing the pivot is
-   contained in a class or is a union of consecutive classes; prove the result
-   is a factorizing permutation.
+3. **Phase 1 (`algo1`)**: the core step lemmas are done (see above). Still
+   needed: relaunch inside module classes, stability, termination, and the
+   end-to-end theorem "`algo1` returns a factorizing permutation".
 4. **Link to C** — either a Lean reimplementation with the same data layout
    tested against `dm.c` (differential testing via `lake exe`), or a
    translation-validation checker: a verified Lean program that checks the
