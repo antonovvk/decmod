@@ -5,6 +5,9 @@ import ModularDecomposition.Checker
 import ModularDecomposition.OrderedPartition
 import ModularDecomposition.Refinement
 import ModularDecomposition.Algo1
+import ModularDecomposition.Connectivity
+import ModularDecomposition.StrongIntervals
+import ModularDecomposition.Generator
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -22,4 +25,10 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
 * `ModularDecomposition.Refinement` – `algo1`: the pivot rule preserves the invariant
 * `ModularDecomposition.Algo1` – relaunch, settling, abstract machine of `algo1`,
   end-to-end theorem `algo1_correct`
+* `ModularDecomposition.Connectivity` – paths inside a set, components of strong modules,
+  minimal strong modules, the prime case
+* `ModularDecomposition.StrongIntervals` – phase 2 core: strong intervals = module intervals
+  overlapping no module interval
+* `ModularDecomposition.Generator` – phase 2 first pass: cutters `fc/lc`, generator `R2/L2`,
+  module-interval test of `algo2`
 -/

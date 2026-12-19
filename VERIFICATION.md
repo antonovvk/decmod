@@ -40,6 +40,9 @@ speeds up future sessions.
 | `ModularDecomposition/OrderedPartition.lean` | ordered partitions `List (List V)`, `pos`, `Before`; `before_of_split`: splitting a class only adds comparisons from the first half to the second |
 | `ModularDecomposition/Refinement.lean` | phase 1: `Crosses`, `IsMFPO`, `CentredInv` (state `Pre ++ (L ++ [c] :: R) ++ Post`), pivot rule `PivotStep` (same orientation as `Raffiner`); `CentredInv.step`, `CentredInv.steps` |
 | `ModularDecomposition/Algo1.lean` | phase 1 end to end: `Stable`, `Stable.relaunch`, `CentredInv.settle`, `Stable.isFactorizing`, abstract machine `AlgStep` (relaunch / pivot / settle), **`algo1_correct`** |
+| `ModularDecomposition/Connectivity.lean` | `Reach`, components; `comp_isStrong`; `not_connected_of_overlap`; `exists_minimal_strong`; prime case `exists_strong_between` |
+| `ModularDecomposition/StrongIntervals.lean` | graphs on `Fin n` in permutation order, `rng i j`, `FactId`; **`isStrong_rng_iff`** |
+| `ModularDecomposition/Generator.lean` | `Cut`, first/last cutters `fc`/`lc` (= `ps`/`ds`), generator `R2`/`L2`; **`isModule_rng_iff_gen`** |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -97,16 +100,42 @@ segment, and the active segment as a whole, are modules".
 2. *Termination / progress*: from every non-final state some step makes
    progress (more classes).
 
+### Phase 2: plan and status
+
+Phase 2 of `dm.c` (`algo2`) follows Bergeron–Chauve–de Montgolfier–Raffinot,
+not the DMTCS fracture tree. The proof works with vertices renumbered by their
+position in the factorizing permutation (a graph on `Fin n`, intervals
+`rng i j`).
+
+| Step | `dm.c` | Lean | Status |
+|---|---|---|---|
+| 2A | `ps`/`ds` (first/last cutter of each pair), generator `L2`/`R2`, test `L2[j] ≤ i ∧ j ≤ R2[i]` | `fc`, `lc`, `R2`, `L2`, `isModule_rng_iff_gen` (holds for **any** order) | done (specification; `R2`/`L2` by direct search) |
+| 2B | Algo 6: strong intervals = module intervals overlapping no module interval | `isStrong_rng_iff` (needs a factorizing order) | done |
+| 2C | inclusion tree of the strong intervals; `typenoeud`: the node is degenerate iff the first two children form a module, then series or parallel by adjacency, otherwise prime | — | next |
+| 2D | linear-time computations: stack "algo 9" for `L2`/`R2`, canonical generator `L`/`R` (Algos 3, 5), Algo 6 with bucket sort | — | to do |
+
+2B is the key mathematical fact. If a module interval `M` is not strong, take
+the minimal strong module `S ⊋ M`. If `G[S]` and its complement are both
+connected, `M` lies in a proper strong submodule, which contradicts minimality.
+If `G[S]` is disconnected, the component at the end of `M` together with the
+next component is a module interval that overlaps `M`. The complement case is
+symmetric.
+
+What remains for 2C: in the disconnected (co-disconnected) case the children of
+a node are its components (co-components); in the prime case they are its
+maximal proper modules, and there are at least 3 of them. From this, the test
+in `typenoeud` gives the right label, and the tree of strong intervals
+satisfies `IsMDTree`.
+
 ## Roadmap
 
 1. **Partitive family theory** — symmetric difference of overlapping modules;
    maximal strong modules partition `V`; quotient graph; Gallai's theorem
    (quotient is edgeless, complete or prime); existence and uniqueness of the
    MD tree (`∃! t, IsMDTree G t` up to child order).
-2. **Phase 2 (`algo2`)** — define, in Lean, the tree construction from a
-   factorizing permutation (fractures / parenthesizing, then removing
-   artefacts, `typenoeud`) as a pure function and prove
-   `IsFactorizing G σ → IsMDTree G (algo2 G σ)`.
+2. **Phase 2 (`algo2`)**: 2A and 2B are done; 2C (tree and labels) and 2D
+   (linear-time stack algorithms) are next. Goal:
+   `FactId G → IsMDTree G (algo2 G)`.
 3. **Phase 1 (`algo1`)**: done at the level of the abstract machine
    (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` and progress
    (see above).
