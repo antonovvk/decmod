@@ -168,10 +168,10 @@ tree.
 
 ## Roadmap
 
-1. **Partitive family theory** — symmetric difference of overlapping modules;
-   maximal strong modules partition `V`; quotient graph; Gallai's theorem
-   (quotient is edgeless, complete or prime); existence and uniqueness of the
-   MD tree (`∃! t, IsMDTree G t` up to child order).
+1. **Partitive family theory**: the parts the algorithm needs are done
+   (components, children of a strong module, the prime case). Existence of the
+   MD tree follows from `modular_decomposition_correct` once progress (item 3)
+   is proved. Uniqueness up to child order is not needed for the algorithm.
 2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done, and so is the transfer to
    the original graph (`modular_decomposition_correct`). Next is 2D: the
    linear-time stack algorithms (`L2`/`R2` by "algo 9", canonical generator
