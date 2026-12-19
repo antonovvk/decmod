@@ -45,6 +45,7 @@ speeds up future sessions.
 | `ModularDecomposition/Generator.lean` | `Cut`, first/last cutters `fc`/`lc` (= `ps`/`ds`), generator `R2`/`L2`; **`isModule_rng_iff_gen`** |
 | `ModularDecomposition/MDTree.lean` | phase 2 tree: `maxEnd`, `children` (left-to-right scan), `kind` (the `typenoeud` test), `build`, `mdTree`; **`mdTree_isMDTree`** |
 | `ModularDecomposition/Transfer.lean` | `Node.map`, `comap` (pull-back graph), transfer of modules, strong modules and MD trees; `factId_of_isFactorizing`; `treeOfPerm`; **`modular_decomposition_correct`** |
+| `ModularDecomposition/Progress.lean` | progress: `refine_run`, `progress_stable`, `algo1_terminates`; **`modular_decomposition_total`**, `exists_isMDTree` |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -68,9 +69,27 @@ the leaves are all the vertices, each exactly once; every node is a strong
 module; every non-empty strong module is a node; internal nodes have at least
 two children; and the labels series/parallel/prime are correct.
 
-This is **partial correctness**: the theorem is about runs that do reach the
-end. Proving that such a run always exists (progress) is still open; see the
-roadmap.
+**Total correctness** (`Progress.lean`):
+
+```lean
+theorem modular_decomposition_total (G : Graph V) [DecidableRel G.adj] {σ : List V}
+    (hσ : IsPerm σ) (hne : σ ≠ []) :
+    (∃ P, Star G.AlgStep (.stable [σ]) (.stable P) ∧ ∀ X ∈ P, X.length ≤ 1) ∧
+    ∀ P, Star G.AlgStep (.stable [σ]) (.stable P) → (∀ X ∈ P, X.length ≤ 1) →
+      G.IsFactorizing P.flatten ∧ ∃ hpos, G.IsMDTree (treeOfPerm G hpos)
+```
+
+Phase 1 always has a run to singleton classes, and **every** such run is
+correct. The termination measure is "number of vertices minus number of
+nonempty classes":
+
+* while some vertex splits a class of the active segment, a pivot step with both
+  halves nonempty adds a class (`refine_run`); when none does, settle is allowed;
+* a relaunch on a class of size ≥ 2 puts the centre and another vertex of that
+  class into different classes (`progress_stable`).
+
+As a corollary, every finite nonempty graph has a modular decomposition tree
+(`exists_isMDTree`).
 
 ### Fixes to the first draft
 
@@ -170,16 +189,13 @@ tree.
 
 1. **Partitive family theory**: the parts the algorithm needs are done
    (components, children of a strong module, the prime case). Existence of the
-   MD tree follows from `modular_decomposition_correct` once progress (item 3)
-   is proved. Uniqueness up to child order is not needed for the algorithm.
+   MD tree is proved (`exists_isMDTree`). Uniqueness up to child order is not
+   needed for the algorithm.
 2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done, and so is the transfer to
    the original graph (`modular_decomposition_correct`). Next is 2D: the
    linear-time stack algorithms (`L2`/`R2` by "algo 9", canonical generator
    `L`/`R`, Algo 6), shown to compute the same strong intervals.
-3. **Progress / termination of phase 1**: from every invariant state that is
-   not final, some step makes progress (a relaunch on a non-singleton class
-   always splits it, and refinement steps add classes). This turns the theorem
-   into total correctness.
+3. **Progress / termination of phase 1**: done (`modular_decomposition_total`).
 4. **Phase 1 (`algo1`)**: done at the level of the abstract machine
    (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` (Hopcroft
    stacks).

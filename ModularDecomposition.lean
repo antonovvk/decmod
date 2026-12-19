@@ -10,6 +10,7 @@ import ModularDecomposition.StrongIntervals
 import ModularDecomposition.Generator
 import ModularDecomposition.MDTree
 import ModularDecomposition.Transfer
+import ModularDecomposition.Progress
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -37,4 +38,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   `mdTree_isMDTree`
 * `ModularDecomposition.Transfer` – back to the original graph; **`modular_decomposition_correct`**
   (phase 1 then phase 2 gives the MD tree)
+* `ModularDecomposition.Progress` – phase 1 always reaches singleton classes;
+  **`modular_decomposition_total`**, `exists_isMDTree`
 -/
