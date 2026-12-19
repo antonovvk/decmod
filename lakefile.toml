@@ -1,0 +1,9 @@
+name = "decmod"
+version = "0.1.0"
+defaultTargets = ["ModularDecomposition"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "ModularDecomposition"

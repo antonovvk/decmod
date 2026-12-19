@@ -1,1 +1,3 @@
 bazel-*
+.lake/
+.elan-linux/
