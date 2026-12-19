@@ -9,6 +9,7 @@ import ModularDecomposition.Connectivity
 import ModularDecomposition.StrongIntervals
 import ModularDecomposition.Generator
 import ModularDecomposition.MDTree
+import ModularDecomposition.Transfer
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -34,4 +35,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   module-interval test of `algo2`
 * `ModularDecomposition.MDTree` – phase 2 tree: children scan, `typenoeud` labels,
   `mdTree_isMDTree`
+* `ModularDecomposition.Transfer` – back to the original graph; **`modular_decomposition_correct`**
+  (phase 1 then phase 2 gives the MD tree)
 -/

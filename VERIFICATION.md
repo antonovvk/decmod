@@ -44,10 +44,33 @@ speeds up future sessions.
 | `ModularDecomposition/StrongIntervals.lean` | graphs on `Fin n` in permutation order, `rng i j`, `FactId`; **`isStrong_rng_iff`** |
 | `ModularDecomposition/Generator.lean` | `Cut`, first/last cutters `fc`/`lc` (= `ps`/`ds`), generator `R2`/`L2`; **`isModule_rng_iff_gen`** |
 | `ModularDecomposition/MDTree.lean` | phase 2 tree: `maxEnd`, `children` (left-to-right scan), `kind` (the `typenoeud` test), `build`, `mdTree`; **`mdTree_isMDTree`** |
+| `ModularDecomposition/Transfer.lean` | `Node.map`, `comap` (pull-back graph), transfer of modules, strong modules and MD trees; `factId_of_isFactorizing`; `treeOfPerm`; **`modular_decomposition_correct`** |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
 `propext`, `Classical.choice`, `Quot.sound`.
+
+## Main theorem
+
+```lean
+theorem modular_decomposition_correct [DecidableEq V] (G : Graph V) [DecidableRel G.adj]
+    {σ : List V} (hσ : IsPerm σ) (hne : σ ≠ []) {P : OPart V}
+    (hr : Star G.AlgStep (.stable [σ]) (.stable P)) (hlen : ∀ X ∈ P, X.length ≤ 1) :
+    G.IsFactorizing P.flatten ∧ ∃ hpos, G.IsMDTree (treeOfPerm G hpos)
+```
+
+Any run of phase 1 (the `AlgStep` machine: relaunch, pivot, settle) that
+starts from the trivial partition `[σ]` and ends in singleton classes produces
+a factorizing permutation `τ = P.flatten`. Phase 2 applied to `τ`
+(`treeOfPerm`: positional graph, tree of strong intervals, `typenoeud` labels,
+leaves mapped back to vertices) gives a tree satisfying `IsMDTree`. That means:
+the leaves are all the vertices, each exactly once; every node is a strong
+module; every non-empty strong module is a node; internal nodes have at least
+two children; and the labels series/parallel/prime are correct.
+
+This is **partial correctness**: the theorem is about runs that do reach the
+end. Proving that such a run always exists (progress) is still open; see the
+roadmap.
 
 ### Fixes to the first draft
 
@@ -149,15 +172,18 @@ tree.
    maximal strong modules partition `V`; quotient graph; Gallai's theorem
    (quotient is edgeless, complete or prime); existence and uniqueness of the
    MD tree (`∃! t, IsMDTree G t` up to child order).
-2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done (`mdTree_isMDTree`). Next:
-   2D (linear-time stack algorithms), and transferring the result from the
-   positional graph on `Fin n` back to a graph on `V` with permutation `σ`.
-   That transfer gives the full statement: `algo1` then `algo2` produce the MD
-   tree.
-3. **Phase 1 (`algo1`)**: done at the level of the abstract machine
-   (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` and progress
-   (see above).
-4. **Link to C** — either a Lean reimplementation with the same data layout
+2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done, and so is the transfer to
+   the original graph (`modular_decomposition_correct`). Next is 2D: the
+   linear-time stack algorithms (`L2`/`R2` by "algo 9", canonical generator
+   `L`/`R`, Algo 6), shown to compute the same strong intervals.
+3. **Progress / termination of phase 1**: from every invariant state that is
+   not final, some step makes progress (a relaunch on a non-singleton class
+   always splits it, and refinement steps add classes). This turns the theorem
+   into total correctness.
+4. **Phase 1 (`algo1`)**: done at the level of the abstract machine
+   (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` (Hopcroft
+   stacks).
+5. **Link to the implementation** — either a Lean reimplementation with the same data layout
    tested against `dm.c` (differential testing via `lake exe`), or a
    translation-validation checker: a verified Lean program that checks the
    tree printed by `dm.c` against `IsMDTree` for a given graph.
