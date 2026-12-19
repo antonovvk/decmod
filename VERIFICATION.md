@@ -38,7 +38,8 @@ speeds up future sessions.
 | `ModularDecomposition/Tree.lean` | `Node`/`Kind` (mirror of `noeud`, `SERIE/PARALLELE/PREMIER`), spec `IsMDTree`; theorem `IsMDTree.isFactorizing` |
 | `ModularDecomposition/Checker.lean` | `BGraph n` (graphs on `Fin n` like `dm.c`), `ofEdges`, executable `isModuleB` proven equal to `IsModule`, examples checked by `decide` |
 | `ModularDecomposition/OrderedPartition.lean` | ordered partitions `List (List V)`, `pos`, `Before`; `before_of_split`: splitting a class only adds comparisons from the first half to the second |
-| `ModularDecomposition/Refinement.lean` | phase 1 (`algo1`): `Crosses`, `IsMFPO`, `CentredInv`, centre rule `centreInit`, pivot rule `PivotStep` (same orientation as `Raffiner`); theorems `centredInv_init`, `CentredInv.step`, `CentredInv.steps`, `IsMFPO.isFactorizing` |
+| `ModularDecomposition/Refinement.lean` | phase 1: `Crosses`, `IsMFPO`, `CentredInv` (state `Pre ++ (L ++ [c] :: R) ++ Post`), pivot rule `PivotStep` (same orientation as `Raffiner`); `CentredInv.step`, `CentredInv.steps` |
+| `ModularDecomposition/Algo1.lean` | phase 1 end to end: `Stable`, `Stable.relaunch`, `CentredInv.settle`, `Stable.isFactorizing`, abstract machine `AlgStep` (relaunch / pivot / settle), **`algo1_correct`** |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -59,34 +60,42 @@ Status: everything builds with no `sorry`; axioms used are only
 
 ### Phase 1: what is proved
 
-For a centre `c`, the state is `L ++ [c] :: R`, where the classes of `L` hold
-non-neighbours of `c` and the classes of `R` hold neighbours of `c`.
+`algo1` is modelled as a machine `AlgStep` on states that are either *stable*
+(classes are modules) or *active*: `Pre ++ (L ++ [c] :: R) ++ Post`, where
+one class is being refined around the centre `c`. Classes of `L` hold
+non-neighbours of `c` and classes of `R` hold neighbours.
 
-* `centredInv_init`: the centre rule `[N̄(c)] [c] [N(c)]` satisfies `CentredInv`.
+* `Stable.relaunch`: in a stable partition, splitting any class `X` around
+  any `c ∈ X` (the centre rule, the `Init Partition` code) gives a state that
+  satisfies `CentredInv`. With `Pre = Post = []` and `X = σ`, this is the
+  initial step.
 * `CentredInv.step`: one pivot step preserves `CentredInv`. The step is the
   same as in `Raffiner`: a pivot `p ∉ X` splits `X`, and the neighbours of `p`
   go left exactly when `X` lies between `c` and `p`.
-* `IsMFPO.isFactorizing`: an MFPO partition into singletons is a factorizing
-  permutation.
+* `CentredInv.settle`: if no vertex of the active segment splits one of its
+  classes (`NoSplit`, which is the state where `dm.c` has empty `pivot` and
+  `module` stacks), every class is a module, so the partition is stable.
+* `Stable.isFactorizing`: a stable partition into classes of size ≤ 1 is a
+  factorizing permutation.
+* **`algo1_correct`**: every run from `[σ]` that ends in a stable partition
+  into classes of size ≤ 1 produces a factorizing permutation.
 
 **Finding.** Lemma 1 of the SWAT 2004 paper says the pivot rule preserves the
 MFPO property. MFPO on its own is not an inductive invariant. `tools/mfpo_check.py`
 finds counterexamples, for instance the path `0-1-3` plus an isolated vertex `2`,
 centre `2`, partition `[0,1] [3] [2]`, pivot `3`. These states cannot occur when
-the algorithm actually runs. The invariant that is preserved is MFPO **and**
-"no strong module avoiding `c` overlaps a class". This held in about 46k random
-checks, and it is what is proved in Lean.
+the algorithm actually runs. The invariant used is MFPO **plus** "no strong
+module avoiding `c` overlaps a class" **plus** "the classes outside the active
+segment, and the active segment as a whole, are modules".
 
-**Still open in phase 1.**
+**Still open in phase 1** (the link between the model and `dm.c`):
 
-1. *Relaunch*: when nothing more can be split, `algo1` picks a non-singleton
-   class `X`, which is then a module, and restarts inside it with a new centre.
-   The state then has the form `Pre ++ (L ++ [c] :: R) ++ Post`. The invariant
-   and the two step theorems have to be generalised to this context (with `X` a
-   module of `G`), or else stated for the induced subgraph `G[X]`.
-2. *Stability*: when no pivot splits anything, every class is a module.
-3. *Termination*, and the claim that the order in which `algo1` uses pivots
-   (Hopcroft-style `pivot`/`module` stacks) reaches a stable state.
+1. *Scheduling*: `dm.c` only relaunches when its stacks are empty. It has to be
+   shown that the Hopcroft-style choice of pivots (only the smaller half goes on
+   the `pivot` stack, plus the `module` stack) does reach `NoSplit`. In the
+   model, `settle` takes `NoSplit` as a hypothesis.
+2. *Termination / progress*: from every non-final state some step makes
+   progress (more classes).
 
 ## Roadmap
 
@@ -98,9 +107,9 @@ checks, and it is what is proved in Lean.
    factorizing permutation (fractures / parenthesizing, then removing
    artefacts, `typenoeud`) as a pure function and prove
    `IsFactorizing G σ → IsMDTree G (algo2 G σ)`.
-3. **Phase 1 (`algo1`)**: the core step lemmas are done (see above). Still
-   needed: relaunch inside module classes, stability, termination, and the
-   end-to-end theorem "`algo1` returns a factorizing permutation".
+3. **Phase 1 (`algo1`)**: done at the level of the abstract machine
+   (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` and progress
+   (see above).
 4. **Link to C** — either a Lean reimplementation with the same data layout
    tested against `dm.c` (differential testing via `lake exe`), or a
    translation-validation checker: a verified Lean program that checks the

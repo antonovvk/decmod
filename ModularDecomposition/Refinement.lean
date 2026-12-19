@@ -10,7 +10,7 @@ Lemma 1).  The state around a *centre* `c` is
     L ++ [c] :: R        (classes of `L` ⊆ non-neighbours of `c`,
                           classes of `R` ⊆ neighbours of `c`).
 
-*Centre rule* (`centreInit`): `[N̄(c)], [c], [N(c)]`.
+*Centre rule* (`centreSplit`): a class `X ∋ c` becomes `N̄(c)∩X, {c}, N(c)∩X`.
 
 *Pivot rule* (`PivotStep`), exactly as in `Raffiner`: a pivot `p` splits a class
 `X ∌ p` into `N(p) ∩ X` and `N̄(p) ∩ X`; the neighbours are put on the **left**
@@ -28,8 +28,10 @@ invariant `CentredInv`:
 * MFPO, and
 * no strong module avoiding `c` overlaps a class (`NoOverlap`),
 
-and prove it is established by the centre rule (`centredInv_init`) and
-preserved by every pivot step (`CentredInv.step`).
+and prove it is preserved by every pivot step (`CentredInv.step`).  The state is
+`Pre ++ (L ++ [c] :: R) ++ Post`: refinement happens inside the active segment
+(one class, a module, chosen at the last relaunch).  Relaunch, settling and the
+end-to-end theorem are in `ModularDecomposition.Algo1`.
 -/
 
 namespace ModularDecomposition
@@ -70,13 +72,20 @@ def IsMFPO (P : OPart V) : Prop :=
 def NoOverlap (c : V) (P : OPart V) : Prop :=
   ∀ M, G.IsStrong M → ¬ M c → ∀ X ∈ P, ¬ VSet.Overlap M (fun v => v ∈ X)
 
-/-- Invariant of the refinement around the centre `c`. -/
-structure CentredInv (c : V) (L R : OPart V) : Prop where
-  nodup : (L ++ [c] :: R).flatten.Nodup
+/-- Invariant of the refinement around the centre `c`.
+
+The whole partition is `Pre ++ (L ++ [c] :: R) ++ Post`; the *active* segment
+`L ++ [c] :: R` is the refinement of one class (a module) chosen at the last
+relaunch, while the classes of `Pre` and `Post` are modules left untouched. -/
+structure CentredInv (Pre : OPart V) (c : V) (L R Post : OPart V) : Prop where
+  nodup : (Pre ++ (L ++ [c] :: R) ++ Post).flatten.Nodup
   left : ∀ X ∈ L, ∀ x ∈ X, ¬ G.adj c x
   right : ∀ X ∈ R, ∀ x ∈ X, G.adj c x
-  noOverlap : G.NoOverlap c (L ++ [c] :: R)
-  mfpo : G.IsMFPO (L ++ [c] :: R)
+  activeModule : G.IsModule (fun v => v ∈ (L ++ [c] :: R).flatten)
+  preModule : ∀ X ∈ Pre, G.IsModule (fun v => v ∈ X)
+  postModule : ∀ X ∈ Post, G.IsModule (fun v => v ∈ X)
+  noOverlap : G.NoOverlap c (Pre ++ (L ++ [c] :: R) ++ Post)
+  mfpo : G.IsMFPO (Pre ++ (L ++ [c] :: R) ++ Post)
 
 variable [DecidableRel G.adj]
 
@@ -99,9 +108,9 @@ inductive PivotStep (c : V) : OPart V × OPart V → OPart V × OPart V → Prop
         (L, R₁ ++ G.half p (decide (p ∈ R₂.flatten)) X ::
           G.half p (!decide (p ∈ R₂.flatten)) X :: R₂)
 
-/-- The centre rule: `N̄(c) , {c} , N(c)` (vertices taken in the order of `σ`). -/
-def centreInit (σ : List V) (c : V) : OPart V × OPart V :=
-  ([σ.filter (fun x => x ≠ c ∧ ¬ G.adj c x)], [σ.filter (fun x => G.adj c x)])
+/-- The centre rule applied to a class `X ∋ c`: `N̄(c) ∩ X , {c} , N(c) ∩ X`. -/
+def centreSplit (X : List V) (c : V) : OPart V × OPart V :=
+  ([X.filter (fun x => x ≠ c ∧ ¬ G.adj c x)], [X.filter (fun x => G.adj c x)])
 
 /-! ### Basic facts about `half` -/
 
@@ -259,31 +268,52 @@ omit [DecidableEq V] in
 theorem single_disjoint {A : VSet V} {p : V} (h : ¬ A p) : VSet.Disjoint A (VSet.single p) :=
   fun x hx hxp => h (by have e : x = p := hxp; subst e; exact hx)
 
+omit [DecidableEq V] in
+theorem mem_flatten_split_half {A B : OPart V} {X : List V} {p : V} {t : Bool} (v : V) :
+    v ∈ (A ++ G.half p t X :: G.half p (!t) X :: B).flatten ↔ v ∈ (A ++ X :: B).flatten := by
+  simp only [List.flatten_append, List.flatten_cons, List.mem_append,
+    mem_iff_half (G := G) (p := p) (t := t) (X := X) v, or_assoc]
+
 /-- Pivot step on a class left of the centre. -/
-theorem hcase_left {L₁ L₂ R : OPart V} {X : List V} {p c : V}
-    (hnd : (L₁ ++ X :: (L₂ ++ [c] :: R)).flatten.Nodup)
+theorem hcase_left {Pre Post L₁ L₂ R : OPart V} {X : List V} {p c : V}
+    (hnd : ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))).flatten.Nodup)
     (hleft : ∀ Y ∈ L₁ ++ X :: L₂, ∀ y ∈ Y, ¬ G.adj c y)
     (hright : ∀ Y ∈ R, ∀ y ∈ Y, G.adj c y)
-    (hM : G.IsMFPO (L₁ ++ X :: (L₂ ++ [c] :: R)))
+    (hM : G.IsMFPO ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))))
     (hp : p ∈ (L₁ ++ X :: (L₂ ++ [c] :: R)).flatten) (hpX : p ∉ X) :
     ∀ A B, G.IsStrong A → G.IsStrong B → VSet.Disjoint A B → A c → (∀ b, B b → b ∈ X) →
-      ¬ Crosses (L₁ ++ G.half p (decide (p ∈ L₁.flatten)) X ::
-        G.half p (!decide (p ∈ L₁.flatten)) X :: (L₂ ++ [c] :: R)) A B := by
+      ¬ Crosses ((Pre ++ L₁) ++ G.half p (decide (p ∈ L₁.flatten)) X ::
+        G.half p (!decide (p ∈ L₁.flatten)) X :: (L₂ ++ [c] :: (R ++ Post))) A B := by
   intro A B hA hB hAB hcA hBX hcr
   have hreg := pos_regions hnd
-  have hP2 : L₁ ++ X :: (L₂ ++ [c] :: R) = (L₁ ++ X :: L₂) ++ [c] :: R := by simp
+  have hP2 : (Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post)) =
+      (Pre ++ L₁ ++ X :: L₂) ++ [c] :: (R ++ Post) := by simp
   have hnd2 := hnd; rw [hP2] at hnd2
   have hreg2 := pos_regions hnd2
-  have hcPost : c ∈ (L₂ ++ [c] :: R).flatten := by simp
-  have hcP : c ∈ (L₁ ++ X :: (L₂ ++ [c] :: R)).flatten := mem_flatten_split.2 (Or.inr (Or.inr hcPost))
-  have memX : ∀ x, x ∈ X → x ∈ (L₁ ++ X :: (L₂ ++ [c] :: R)).flatten :=
+  have hcPost : c ∈ (L₂ ++ [c] :: (R ++ Post)).flatten := by simp
+  have hcP : c ∈ ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))).flatten :=
+    mem_flatten_split.2 (Or.inr (Or.inr hcPost))
+  have memX : ∀ x, x ∈ X → x ∈ ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))).flatten :=
     fun x hx => mem_flatten_split.2 (Or.inr (Or.inl hx))
+  have inPre : ∀ x, x ∈ L₁.flatten → x ∈ (Pre ++ L₁).flatten := fun x hx => by
+    rw [List.flatten_append, List.mem_append]; exact Or.inr hx
+  have hpP : p ∈ ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))).flatten := by
+    rcases mem_flatten_split.1 hp with h | h | h
+    · exact mem_flatten_split.2 (Or.inl (inPre p h))
+    · exact memX p h
+    · refine mem_flatten_split.2 (Or.inr (Or.inr ?_))
+      simp only [List.flatten_append, List.flatten_cons, List.mem_append] at h ⊢
+      rcases h with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
   obtain ⟨⟨a1, b1, ha1, hb1, h1⟩, ⟨a2, b2, ha2, hb2, _⟩⟩ := hcr
   -- old order: B (inside X) is before c ∈ A, hence no old A-before-B
-  have hb2c : Before (L₁ ++ X :: (L₂ ++ [c] :: R)) b2 c :=
+  have hb2c : Before ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))) b2 c :=
     ⟨memX b2 (hBX b2 hb2), hcP, by
       rw [hreg.2.1 b2 (hBX b2 hb2)]; exact hreg.2.2 c hcPost⟩
-  have noOldAB : ∀ a b, A a → B b → ¬ Before (L₁ ++ X :: (L₂ ++ [c] :: R)) a b :=
+  have noOldAB : ∀ a b, A a → B b →
+      ¬ Before ((Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post))) a b :=
     fun a b ha hb h => hM A B hA hB hAB ⟨⟨a, b, ha, hb, h⟩, ⟨c, b2, hcA, hb2, hb2c⟩⟩
   rcases before_of_split (mem_iff_half (G := G) (p := p) (t := decide (p ∈ L₁.flatten))) h1
     with h1 | ⟨ha1', hb1'⟩
@@ -303,8 +333,8 @@ theorem hcase_left {L₁ L₂ R : OPart V} {X : List V} {p c : V}
       · exact hpL
       · simp only [hpL, decide_false, Bool.not_false] at e2
         exact (hpb1 (e2.2 trivial)).elim
-    exact noOldAB p b1 hpA hb1 ⟨hp, memX b1 hb1X, by
-      rw [hreg.2.1 b1 hb1X]; exact hreg.1 p hpL⟩
+    exact noOldAB p b1 hpA hb1 ⟨hpP, memX b1 hb1X, by
+      rw [hreg.2.1 b1 hb1X]; exact hreg.1 p (inPre p hpL)⟩
   · have hm := hA.1 ha1 hcA hpA
     by_cases hpL : p ∈ L₁.flatten
     · simp only [hpL, decide_true] at e1
@@ -324,7 +354,7 @@ theorem hcase_left {L₁ L₂ R : OPart V} {X : List V} {p c : V}
         · -- `p ∈ L₂`: then `a1 < p < c` and `A`, `{p}` cross
           have hpL₂ : p ∈ L₂.flatten := by simpa using h'
           apply hM A (VSet.single p) hA (G.isStrong_single p) (single_disjoint hpA)
-          refine ⟨⟨a1, p, ha1, rfl, memX a1 ha1X, hp, ?_⟩, ⟨c, p, hcA, rfl, hp, hcP, ?_⟩⟩
+          refine ⟨⟨a1, p, ha1, rfl, memX a1 ha1X, hpP, ?_⟩, ⟨c, p, hcA, rfl, hpP, hcP, ?_⟩⟩
           · rw [hreg.2.1 a1 ha1X]
             exact hreg.2.2 p (by simp [hpL₂])
           · rw [hP2, hreg2.2.1 c (by simp)]
@@ -335,31 +365,42 @@ theorem hcase_left {L₁ L₂ R : OPart V} {X : List V} {p c : V}
           exact hcp (hright Y hY p hpY)
 
 /-- Pivot step on a class right of the centre. -/
-theorem hcase_right {L R₁ R₂ : OPart V} {X : List V} {p c : V}
-    (hnd : ((L ++ [c] :: R₁) ++ X :: R₂).flatten.Nodup)
+theorem hcase_right {Pre Post L R₁ R₂ : OPart V} {X : List V} {p c : V}
+    (hnd : ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)).flatten.Nodup)
     (hleft : ∀ Y ∈ L, ∀ y ∈ Y, ¬ G.adj c y)
     (hright : ∀ Y ∈ R₁ ++ X :: R₂, ∀ y ∈ Y, G.adj c y)
-    (hM : G.IsMFPO ((L ++ [c] :: R₁) ++ X :: R₂))
+    (hM : G.IsMFPO ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)))
     (hp : p ∈ ((L ++ [c] :: R₁) ++ X :: R₂).flatten) (hpX : p ∉ X) :
     ∀ A B, G.IsStrong A → G.IsStrong B → VSet.Disjoint A B → A c → (∀ b, B b → b ∈ X) →
-      ¬ Crosses ((L ++ [c] :: R₁) ++ G.half p (decide (p ∈ R₂.flatten)) X ::
-        G.half p (!decide (p ∈ R₂.flatten)) X :: R₂) A B := by
+      ¬ Crosses ((Pre ++ (L ++ [c] :: R₁)) ++ G.half p (decide (p ∈ R₂.flatten)) X ::
+        G.half p (!decide (p ∈ R₂.flatten)) X :: (R₂ ++ Post)) A B := by
   intro A B hA hB hAB hcA hBX hcr
   have hreg := pos_regions hnd
-  have hP2 : (L ++ [c] :: R₁) ++ X :: R₂ = L ++ [c] :: (R₁ ++ X :: R₂) := by simp
+  have hP2 : (Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post) =
+      (Pre ++ L) ++ [c] :: (R₁ ++ X :: (R₂ ++ Post)) := by simp
   have hnd2 := hnd; rw [hP2] at hnd2
   have hreg2 := pos_regions hnd2
-  have hcPre : c ∈ (L ++ [c] :: R₁).flatten := by simp
-  have hcP : c ∈ ((L ++ [c] :: R₁) ++ X :: R₂).flatten :=
+  have hcPre : c ∈ (Pre ++ (L ++ [c] :: R₁)).flatten := by simp
+  have hcP : c ∈ ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)).flatten :=
     mem_flatten_split.2 (Or.inl hcPre)
-  have memX : ∀ x, x ∈ X → x ∈ ((L ++ [c] :: R₁) ++ X :: R₂).flatten :=
+  have memX : ∀ x, x ∈ X → x ∈ ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)).flatten :=
     fun x hx => mem_flatten_split.2 (Or.inr (Or.inl hx))
+  have inPre : ∀ x, x ∈ (L ++ [c] :: R₁).flatten → x ∈ (Pre ++ (L ++ [c] :: R₁)).flatten :=
+    fun x hx => by rw [List.flatten_append, List.mem_append]; exact Or.inr hx
+  have inPost : ∀ x, x ∈ R₂.flatten → x ∈ (R₂ ++ Post).flatten :=
+    fun x hx => by rw [List.flatten_append, List.mem_append]; exact Or.inl hx
+  have hpP : p ∈ ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)).flatten := by
+    rcases mem_flatten_split.1 hp with h | h | h
+    · exact mem_flatten_split.2 (Or.inl (inPre p h))
+    · exact memX p h
+    · exact mem_flatten_split.2 (Or.inr (Or.inr (inPost p h)))
   obtain ⟨⟨a1, b1, ha1, hb1, _⟩, ⟨a2, b2, ha2, hb2, h2⟩⟩ := hcr
   -- old order: c ∈ A is before B (inside X), hence no old B-before-A
-  have hcb1 : Before ((L ++ [c] :: R₁) ++ X :: R₂) c b1 :=
+  have hcb1 : Before ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)) c b1 :=
     ⟨hcP, memX b1 (hBX b1 hb1), by
       rw [hreg.2.1 b1 (hBX b1 hb1)]; exact hreg.1 c hcPre⟩
-  have noOldBA : ∀ a b, A a → B b → ¬ Before ((L ++ [c] :: R₁) ++ X :: R₂) b a :=
+  have noOldBA : ∀ a b, A a → B b →
+      ¬ Before ((Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post)) b a :=
     fun a b ha hb h => hM A B hA hB hAB ⟨⟨c, b1, hcA, hb1, hcb1⟩, ⟨a, b, ha, hb, h⟩⟩
   rcases before_of_split (mem_iff_half (G := G) (p := p) (t := decide (p ∈ R₂.flatten))) h2
     with h2 | ⟨hb2', ha2'⟩
@@ -378,8 +419,8 @@ theorem hcase_right {L R₁ R₂ : OPart V} {X : List V} {p c : V}
       · exact hpR
       · simp only [hpR, decide_false] at e1
         exact absurd (e1.1 hpb2) (by simp)
-    exact noOldBA p b2 hpA hb2 ⟨memX b2 hb2X, hp, by
-      rw [hreg.2.1 b2 hb2X]; exact hreg.2.2 p hpR⟩
+    exact noOldBA p b2 hpA hb2 ⟨memX b2 hb2X, hpP, by
+      rw [hreg.2.1 b2 hb2X]; exact hreg.2.2 p (inPost p hpR)⟩
   · have hm := hA.1 ha2 hcA hpA
     by_cases hpR : p ∈ R₂.flatten
     · simp only [hpR, decide_true, Bool.not_true] at e2
@@ -398,121 +439,33 @@ theorem hcase_right {L R₁ R₂ : OPart V} {X : List V} {p c : V}
           exact hpA (this ▸ hcA)
         · -- `p ∈ R₁`: then `c < p < a2` and `A`, `{p}` cross
           apply hM A (VSet.single p) hA (G.isStrong_single p) (single_disjoint hpA)
-          refine ⟨⟨c, p, hcA, rfl, hcP, hp, ?_⟩, ⟨a2, p, ha2, rfl, hp, memX a2 ha2X, ?_⟩⟩
+          refine ⟨⟨c, p, hcA, rfl, hcP, hpP, ?_⟩, ⟨a2, p, ha2, rfl, hpP, memX a2 ha2X, ?_⟩⟩
           · rw [hP2, hreg2.2.1 c (by simp)]
             exact hreg2.2.2 p (by simp [h'])
           · rw [hreg.2.1 a2 ha2X]
-            exact hreg.1 p h
+            exact hreg.1 p (inPre p h)
       · exact hpX h
       · exact hpR h
 
+/-! ### Main theorem: the pivot rule preserves the invariant -/
 
-/-! ### The centre rule establishes the invariant -/
-
-omit [DecidableEq V] [DecidableRel G.adj] in
-/-- A module avoiding `c` is seen uniformly by `c`. -/
-theorem IsModule.adj_iff_of_not_mem {M : VSet V} (hM : G.IsModule M) {c x y : V}
-    (hc : ¬ M c) (hx : M x) (hy : M y) : G.adj c x ↔ G.adj c y := by
-  have h := hM hx hy hc
-  exact ⟨fun h' => G.symm (h.1 (G.symm h')), fun h' => G.symm (h.2 (G.symm h'))⟩
-
-theorem pos_centreInit {σ : List V} {c x : V} (hx : x ∈ σ) :
-    pos ((G.centreInit σ c).1 ++ [c] :: (G.centreInit σ c).2) x =
-      if x = c then 1 else if G.adj c x then 2 else 0 := by
-  by_cases hxc : x = c
-  · subst hxc; simp [centreInit, pos]
-  · by_cases ha : G.adj c x <;> simp [centreInit, pos, List.mem_filter, hx, hxc, ha]
-
-/-- **The centre rule produces a partition satisfying the invariant.** -/
-theorem centredInv_init {σ : List V} (hσ : IsPerm σ) (c : V) :
-    G.CentredInv c (G.centreInit σ c).1 (G.centreInit σ c).2 := by
-  have hmem : ∀ x, x ∈ (G.centreInit σ c).1 ++ [c] :: (G.centreInit σ c).2 →
-      x = σ.filter (fun x => x ≠ c ∧ ¬ G.adj c x) ∨ x = [c] ∨
-        x = σ.filter (fun x => G.adj c x) := by
-    intro x hx
-    simp only [centreInit, List.cons_append, List.nil_append, List.mem_cons,
-      List.not_mem_nil, or_false] at hx
-    exact hx
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- no repeated vertex
-    simp only [centreInit, List.cons_append, List.nil_append,
-      List.flatten_cons, List.flatten_nil, List.append_nil]
-    rw [List.nodup_append, List.nodup_cons]
-    refine ⟨hσ.1.filter _, ⟨?_, hσ.1.filter _⟩, ?_⟩
-    · intro h; simp [List.mem_filter, G.loopless] at h
-    · intro a ha b hb
-      simp only [List.mem_filter, decide_eq_true_eq, List.mem_cons] at ha hb
-      rcases hb with rfl | ⟨_, hb⟩
-      · exact ha.2.1
-      · rintro rfl; exact ha.2.2 hb
-  · intro X hX x hx
-    simp only [centreInit, List.mem_singleton] at hX
-    subst hX
-    simp only [List.mem_filter, decide_eq_true_eq] at hx
-    exact hx.2.2
-  · intro X hX x hx
-    simp only [centreInit, List.mem_singleton] at hX
-    subst hX
-    exact (List.mem_filter.1 hx).2 |> of_decide_eq_true
-  · intro M hM hc X hX ⟨⟨x, hxM, hxX⟩, ⟨y, hyM, hyX⟩, _⟩
-    have hyc : y ≠ c := fun e => hc (e ▸ hyM)
-    have huni := hM.1.adj_iff_of_not_mem hc hxM hyM
-    rcases hmem X hX with rfl | rfl | rfl
-    · simp only [List.mem_filter, decide_eq_true_eq] at hxX hyX
-      exact hyX ⟨hσ.2 y, hyc, fun h => hxX.2.2 (huni.2 h)⟩
-    · simp only [List.mem_singleton] at hxX; exact hc (hxX ▸ hxM)
-    · simp only [List.mem_filter, decide_eq_true_eq] at hxX hyX
-      exact hyX ⟨hσ.2 y, huni.1 hxX.2⟩
-  · -- MFPO
-    intro A B hA hB hAB ⟨⟨a1, b1, ha1, hb1, _, _, h1⟩, ⟨a2, b2, ha2, hb2, _, _, h2⟩⟩
-    rw [pos_centreInit (hσ.2 _), pos_centreInit (hσ.2 _)] at h1 h2
-    -- vertices of a module avoiding `c` get the same position, which is 0 or 2
-    have same : ∀ M, G.IsModule M → ¬ M c → ∀ x y, M x → M y →
-        (if x = c then 1 else if G.adj c x then 2 else 0) =
-        (if y = c then 1 else if G.adj c y then 2 else 0) := by
-      intro M hM hc x y hx hy
-      have hxc : x ≠ c := fun e => hc (e ▸ hx)
-      have hyc : y ≠ c := fun e => hc (e ▸ hy)
-      have := hM.adj_iff_of_not_mem hc hx hy
-      by_cases hax : G.adj c x
-      · simp [hxc, hyc, hax, this.1 hax]
-      · have hay : ¬ G.adj c y := fun h => hax (this.2 h)
-        simp [hxc, hyc, hax, hay]
-    have le2 : ∀ x : V, (if x = c then 1 else if G.adj c x then 2 else 0) ≤ 2 := by
-      intro x; split <;> (try split) <;> omega
-    have ne1 : ∀ M : VSet V, ¬ M c → ∀ x, M x →
-        (if x = c then 1 else if G.adj c x then 2 else 0) ≠ 1 := by
-      intro M hc x hx
-      have hxc : x ≠ c := fun e => hc (e ▸ hx)
-      simp only [hxc, ite_false]; split <;> omega
-    by_cases hcA : A c
-    · have hcB : ¬ B c := fun h => hAB c hcA h
-      have e := same B hB.1 hcB b1 b2 hb1 hb2
-      have n1 := ne1 B hcB b1 hb1
-      have l1 := le2 a2
-      omega
-    · by_cases hcB : B c
-      · have e := same A hA.1 hcA a1 a2 ha1 ha2
-        have n1 := ne1 A hcA a1 ha1
-        have l1 := le2 b1
-        omega
-      · have e1 := same A hA.1 hcA a1 a2 ha1 ha2
-        have e2 := same B hB.1 hcB b1 b2 hb1 hb2
-        omega
-
-/-! ### Main theorems -/
-
-/-- **The pivot rule preserves the refinement invariant.** -/
-theorem CentredInv.step {c : V} {L R L' R' : OPart V} (h : G.CentredInv c L R)
-    (hs : G.PivotStep c (L, R) (L', R')) : G.CentredInv c L' R' := by
+/-- **One pivot step preserves the refinement invariant.** -/
+theorem CentredInv.step {Pre Post : OPart V} {c : V} {L R L' R' : OPart V}
+    (h : G.CentredInv Pre c L R Post) (hs : G.PivotStep c (L, R) (L', R')) :
+    G.CentredInv Pre c L' R' Post := by
   cases hs with
   | left L₁ L₂ R X p hpX hp =>
-    have e : L₁ ++ X :: L₂ ++ [c] :: R = L₁ ++ X :: (L₂ ++ [c] :: R) := by simp
-    have e' : ∀ X₁ X₂ : List V, L₁ ++ X₁ :: X₂ :: L₂ ++ [c] :: R =
+    have e : Pre ++ (L₁ ++ X :: L₂ ++ [c] :: R) ++ Post =
+        (Pre ++ L₁) ++ X :: (L₂ ++ [c] :: (R ++ Post)) := by simp
+    have e' : ∀ X₁ X₂ : List V, Pre ++ (L₁ ++ X₁ :: X₂ :: L₂ ++ [c] :: R) ++ Post =
+        (Pre ++ L₁) ++ X₁ :: X₂ :: (L₂ ++ [c] :: (R ++ Post)) := by simp
+    have ea : ∀ X₁ X₂ : List V, L₁ ++ X₁ :: X₂ :: L₂ ++ [c] :: R =
         L₁ ++ X₁ :: X₂ :: (L₂ ++ [c] :: R) := by simp
-    obtain ⟨hnd, hl, hr, hJ, hM⟩ := h
+    have ea0 : L₁ ++ X :: L₂ ++ [c] :: R = L₁ ++ X :: (L₂ ++ [c] :: R) := by simp
+    obtain ⟨hnd, hl, hr, hact, hpre, hpost, hJ, hM⟩ := h
     rw [e] at hnd hJ hM
-    refine ⟨?_, ?_, hr, ?_, ?_⟩
+    rw [ea0] at hact
+    refine ⟨?_, ?_, hr, ?_, hpre, hpost, ?_, ?_⟩
     · rw [e']; exact nodup_split hnd
     · intro Y hY y hy
       simp only [List.mem_append, List.mem_cons] at hY
@@ -521,17 +474,23 @@ theorem CentredInv.step {c : V} {L R L' R' : OPart V} (h : G.CentredInv c L R)
       · exact hl X (by simp) y (half_subset hy)
       · exact hl X (by simp) y (half_subset hy)
       · exact hl Y (by simp [hY]) y hy
+    · rw [ea]; exact hact.congr (fun v => (mem_flatten_split_half v).symm)
     · rw [e']; exact noOverlap_split hpX hJ
     · rw [e']
       exact mfpo_split hnd hpX hJ hM
         (hcase_left hnd (fun Y hY => hl Y hY) hr hM hp hpX)
   | right L R₁ R₂ X p hpX hp =>
-    have e : L ++ [c] :: (R₁ ++ X :: R₂) = (L ++ [c] :: R₁) ++ X :: R₂ := by simp
-    have e' : ∀ X₁ X₂ : List V, L ++ [c] :: (R₁ ++ X₁ :: X₂ :: R₂) =
+    have e : Pre ++ (L ++ [c] :: (R₁ ++ X :: R₂)) ++ Post =
+        (Pre ++ (L ++ [c] :: R₁)) ++ X :: (R₂ ++ Post) := by simp
+    have e' : ∀ X₁ X₂ : List V, Pre ++ (L ++ [c] :: (R₁ ++ X₁ :: X₂ :: R₂)) ++ Post =
+        (Pre ++ (L ++ [c] :: R₁)) ++ X₁ :: X₂ :: (R₂ ++ Post) := by simp
+    have ea : ∀ X₁ X₂ : List V, L ++ [c] :: (R₁ ++ X₁ :: X₂ :: R₂) =
         (L ++ [c] :: R₁) ++ X₁ :: X₂ :: R₂ := by simp
-    obtain ⟨hnd, hl, hr, hJ, hM⟩ := h
+    have ea0 : L ++ [c] :: (R₁ ++ X :: R₂) = (L ++ [c] :: R₁) ++ X :: R₂ := by simp
+    obtain ⟨hnd, hl, hr, hact, hpre, hpost, hJ, hM⟩ := h
     rw [e] at hnd hJ hM
-    refine ⟨?_, hl, ?_, ?_, ?_⟩
+    rw [ea0] at hact
+    refine ⟨?_, hl, ?_, ?_, hpre, hpost, ?_, ?_⟩
     · rw [e']; exact nodup_split hnd
     · intro Y hY y hy
       simp only [List.mem_append, List.mem_cons] at hY
@@ -540,130 +499,19 @@ theorem CentredInv.step {c : V} {L R L' R' : OPart V} (h : G.CentredInv c L R)
       · exact hr X (by simp) y (half_subset hy)
       · exact hr X (by simp) y (half_subset hy)
       · exact hr Y (by simp [hY]) y hy
+    · rw [ea]; exact hact.congr (fun v => (mem_flatten_split_half v).symm)
     · rw [e']; exact noOverlap_split hpX hJ
     · rw [e']
       exact mfpo_split hnd hpX hJ hM
         (hcase_right hnd hl (fun Y hY => hr Y hY) hM hp hpX)
 
 /-- Any number of pivot steps preserve the invariant. -/
-theorem CentredInv.steps {c : V} {s s' : OPart V × OPart V}
-    (h : G.CentredInv c s.1 s.2) (hs : Star (G.PivotStep c) s s') :
-    G.CentredInv c s'.1 s'.2 := by
+theorem CentredInv.steps {Pre Post : OPart V} {c : V} {s s' : OPart V × OPart V}
+    (h : G.CentredInv Pre c s.1 s.2 Post) (hs : Star (G.PivotStep c) s s') :
+    G.CentredInv Pre c s'.1 s'.2 Post := by
   induction hs with
   | refl => exact h
   | tail _ hstep ih => exact ih.step hstep
-
-/-! ### A totally refined MFPO partition is a factorizing permutation -/
-
-section Final
-
-omit [DecidableEq V] in
-theorem mem_takeWhile_imp {p : V → Bool} : ∀ {l : List V} {x : V},
-    x ∈ l.takeWhile p → p x = true
-  | [], _, h => by simp at h
-  | a :: l, x, h => by
-    by_cases ha : p a = true
-    · rw [List.takeWhile_cons_of_pos ha, List.mem_cons] at h
-      rcases h with rfl | h
-      · exact ha
-      · exact mem_takeWhile_imp h
-    · rw [List.takeWhile_cons_of_neg ha] at h; simp at h
-
-omit [DecidableEq V] in
-/-- A set that is *convex* in a list (no member after a non-member that follows
-a member) and contained in it is an interval of it. -/
-theorem isInterval_of_convex (σ : List V) (M : VSet V) (hsub : ∀ v, M v → v ∈ σ)
-    (hconv : ∀ l₁ l₂ l₃ x y z, σ = l₁ ++ x :: (l₂ ++ y :: l₃) → M x → ¬ M y → z ∈ l₃ → ¬ M z) :
-    IsInterval σ M := by
-  classical
-  let l₁ := σ.takeWhile (fun v => !decide (M v))
-  let r := σ.dropWhile (fun v => !decide (M v))
-  let l := r.takeWhile (fun v => decide (M v))
-  let l₂ := r.dropWhile (fun v => decide (M v))
-  have hσ : σ = l₁ ++ l ++ l₂ := by
-    simp only [l₁, l, l₂, r, List.append_assoc, List.takeWhile_append_dropWhile]
-  refine ⟨l₁, l, l₂, hσ, fun v => ⟨fun hv => ?_, fun hv => ?_⟩⟩
-  · have hv' := hsub v hv
-    rw [hσ, List.mem_append, List.mem_append] at hv'
-    rcases hv' with (h | h) | h
-    · have := mem_takeWhile_imp h; simp [hv] at this
-    · exact h
-    · exfalso
-      have hne : l₂ ≠ [] := by intro e; rw [e] at h; simp at h
-      have hhd := List.head_dropWhile_not (fun v => decide (M v)) hne
-      obtain ⟨h0, l₂', e₂⟩ : ∃ h0 l₂', l₂ = h0 :: l₂' := by
-        cases hl : l₂ with
-        | nil => exact absurd hl hne
-        | cons a t => exact ⟨a, t, rfl⟩
-      have hh0 : ¬ M h0 := by
-        have : (l₂.head hne) = h0 := by simp [e₂]
-        simp only [l₂] at this hhd; rw [this] at hhd; simpa using hhd
-      have hv2 : v ∈ l₂' := by
-        rw [e₂, List.mem_cons] at h
-        rcases h with rfl | h
-        · exact absurd hv hh0
-        · exact h
-      cases hlc : l with
-      | nil =>
-        -- then `r` starts with `h0 ∉ M`, impossible for a `dropWhile (¬ M)`
-        have hr : r = h0 :: l₂' := by
-          have : r = l ++ l₂ := by simp [l, l₂, List.takeWhile_append_dropWhile]
-          rw [this, hlc, e₂]; rfl
-        have hrne : r ≠ [] := by rw [hr]; simp
-        have := List.head_dropWhile_not (fun v => !decide (M v)) hrne
-        simp only [r] at hr; simp only [hr, List.head_cons] at this
-        simp at this; exact hh0 this
-      | cons x l' =>
-        have hx : M x := by
-          have : x ∈ l := by rw [hlc]; simp
-          simpa using mem_takeWhile_imp this
-        apply hconv l₁ l' l₂' x h0 v _ hx hh0 hv2 hv
-        rw [hσ, hlc, e₂]; simp
-  · simpa using mem_takeWhile_imp hv
-
-omit [DecidableEq V] in
-theorem flatten_map_singleton : ∀ l : List V, (l.map fun v => [v]).flatten = l
-  | [] => rfl
-  | a :: l => by simp [flatten_map_singleton l]
-
-omit [DecidableEq V] in
-theorem eq_map_singleton : ∀ {P : OPart V}, (∀ X ∈ P, ∃ x, X = [x]) →
-    P = P.flatten.map fun v => [v]
-  | [], _ => rfl
-  | X :: P, h => by
-    obtain ⟨x, rfl⟩ := h X (by simp)
-    have := eq_map_singleton (P := P) (fun Y hY => h Y (by simp [hY]))
-    simp only [List.flatten_cons, List.singleton_append, List.map_cons]
-    exact congrArg _ this
-
-omit [DecidableRel G.adj] in
-/-- **An MFPO ordered partition into singletons is a factorizing permutation.**
-(Proposition 1 of SWAT 2004, the direction used by the algorithm.) -/
-theorem IsMFPO.isFactorizing {P : OPart V} (hM : G.IsMFPO P)
-    (hsing : ∀ X ∈ P, ∃ x, X = [x]) (hperm : IsPerm P.flatten) :
-    G.IsFactorizing P.flatten := by
-  refine ⟨hperm, fun M hMs => isInterval_of_convex _ M (fun v _ => hperm.2 v) ?_⟩
-  intro l₁ l₂ l₃ x y z hσ hx hy hz hzM
-  have hP := eq_map_singleton hsing
-  rw [hσ] at hP
-  simp only [List.map_append, List.map_cons] at hP
-  have hP1 : P = l₁.map (fun v => [v]) ++ [x] :: (l₂.map (fun v => [v]) ++ [y] ::
-      l₃.map (fun v => [v])) := hP
-  have hP2 : P = (l₁.map (fun v => [v]) ++ [x] :: l₂.map (fun v => [v])) ++ [y] ::
-      l₃.map (fun v => [v]) := by rw [hP]; simp
-  have hnd1 := hperm.1; rw [hP1] at hnd1
-  have hnd2 := hperm.1; rw [hP2] at hnd2
-  have r1 := pos_regions hnd1
-  have r2 := pos_regions hnd2
-  have hyF : y ∈ P.flatten := hperm.2 y
-  apply hM M (VSet.single y) hMs (G.isStrong_single y) (single_disjoint hy)
-  refine ⟨⟨x, y, hx, rfl, hperm.2 x, hyF, ?_⟩, ⟨z, y, hzM, rfl, hyF, hperm.2 z, ?_⟩⟩
-  · rw [hP1, r1.2.1 x (by simp)]
-    exact r1.2.2 y (by simp [flatten_map_singleton])
-  · rw [hP2, r2.2.1 y (by simp)]
-    exact r2.2.2 z (by simp [flatten_map_singleton, hz])
-
-end Final
 
 end Graph
 

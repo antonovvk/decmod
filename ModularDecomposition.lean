@@ -4,6 +4,7 @@ import ModularDecomposition.Tree
 import ModularDecomposition.Checker
 import ModularDecomposition.OrderedPartition
 import ModularDecomposition.Refinement
+import ModularDecomposition.Algo1
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -18,6 +19,7 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
 * `ModularDecomposition.Tree`    – MD tree specification, leaves ⇒ factorizing permutation
 * `ModularDecomposition.Checker` – Boolean graphs on `Fin n`, verified module test
 * `ModularDecomposition.OrderedPartition` – ordered partitions, effect of splitting a class
-* `ModularDecomposition.Refinement` – `algo1`: centre/pivot rules preserve the invariant;
-  a totally refined MFPO partition is a factorizing permutation
+* `ModularDecomposition.Refinement` – `algo1`: the pivot rule preserves the invariant
+* `ModularDecomposition.Algo1` – relaunch, settling, abstract machine of `algo1`,
+  end-to-end theorem `algo1_correct`
 -/

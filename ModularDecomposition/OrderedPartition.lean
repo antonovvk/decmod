@@ -146,6 +146,96 @@ theorem before_of_split {A B : OPart V} {X X₁ X₂ : List V}
            by_cases hxX' : x ∈ X <;> by_cases hyX' : y ∈ X <;>
              simp only [hxX', hyX', ite_true, ite_false] <;> simp_all <;> omega)
 
+/-- Replacing one class `X` by several classes `Ys` covering exactly `X` creates
+only comparisons inside `X`. -/
+theorem before_of_replace {A B Ys : OPart V} {X : List V}
+    (hsub : ∀ x, x ∈ Ys.flatten ↔ x ∈ X) {x y : V}
+    (h : Before (A ++ (Ys ++ B)) x y) :
+    Before (A ++ X :: B) x y ∨ (x ∈ X ∧ y ∈ X) := by
+  obtain ⟨hx, hy, hlt⟩ := h
+  have mem' : ∀ z, z ∈ (A ++ (Ys ++ B)).flatten → z ∈ (A ++ X :: B).flatten := by
+    intro z hz
+    simp only [List.flatten_append, List.flatten_cons, List.mem_append] at hz ⊢
+    rcases hz with h | h | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl ((hsub z).1 h))
+    · exact Or.inr (Or.inr h)
+  have posNew : ∀ z, z ∉ A.flatten → pos (A ++ (Ys ++ B)) z =
+      A.length + (if z ∈ Ys.flatten then pos Ys z else Ys.length + pos B z) := by
+    intro z hz
+    rw [pos_append_of_not_mem _ hz]
+    by_cases h : z ∈ Ys.flatten
+    · rw [pos_append_of_mem _ h]; simp [h]
+    · rw [pos_append_of_not_mem _ h]; simp [h]
+  have posOld : ∀ z, z ∉ A.flatten → pos (A ++ X :: B) z =
+      A.length + (if z ∈ X then 0 else pos B z + 1) := by
+    intro z hz
+    rw [pos_append_of_not_mem _ hz]
+    by_cases h : z ∈ X
+    · simp [pos_cons_of_mem h, h]
+    · simp [pos_cons_of_not_mem h, h]
+  by_cases hxA : x ∈ A.flatten
+  · left
+    refine ⟨mem' x hx, mem' y hy, ?_⟩
+    rw [pos_append_of_mem _ hxA] at hlt ⊢
+    by_cases hyA : y ∈ A.flatten
+    · rw [pos_append_of_mem _ hyA] at hlt ⊢; exact hlt
+    · have := pos_lt_length hxA
+      rw [posOld y hyA]; omega
+  · by_cases hyA : y ∈ A.flatten
+    · have := pos_lt_length hyA
+      rw [pos_append_of_mem _ hyA, posNew x hxA] at hlt; omega
+    · by_cases hxX : x ∈ X <;> by_cases hyX : y ∈ X
+      · exact Or.inr ⟨hxX, hyX⟩
+      · left
+        refine ⟨mem' x hx, mem' y hy, ?_⟩
+        rw [posOld x hxA, posOld y hyA]; simp [hxX, hyX]
+      · exfalso
+        have hxY : x ∉ Ys.flatten := fun h => hxX ((hsub x).1 h)
+        have hyY : y ∈ Ys.flatten := (hsub y).2 hyX
+        have := pos_lt_length hyY
+        rw [posNew x hxA, posNew y hyA] at hlt
+        simp only [hxY, hyY, ite_true, ite_false] at hlt; omega
+      · left
+        have hxY : x ∉ Ys.flatten := fun h => hxX ((hsub x).1 h)
+        have hyY : y ∉ Ys.flatten := fun h => hyX ((hsub y).1 h)
+        refine ⟨mem' x hx, mem' y hy, ?_⟩
+        rw [posNew x hxA, posNew y hyA] at hlt
+        rw [posOld x hxA, posOld y hyA]
+        simp only [hxY, hyY, hxX, hyX, ite_false] at hlt ⊢; omega
+
+/-- In a partition into classes of size at most one, the order of classes is the
+order of the flattened list. -/
+theorem pos_lt_of_mem_after : ∀ {P : OPart V}, (∀ X ∈ P, X.length ≤ 1) →
+    P.flatten.Nodup → ∀ {l₁ l₂ : List V} {x y : V},
+    P.flatten = l₁ ++ x :: l₂ → y ∈ l₂ → pos P x < pos P y
+  | [], _, _, l₁, _, _, _, h, _ => by cases l₁ <;> simp at h
+  | Y :: P, hlen, hnd, l₁, l₂, x, y, h, hy => by
+    have hlen' : ∀ X ∈ P, X.length ≤ 1 := fun X hX => hlen X (by simp [hX])
+    match Y, hlen Y (by simp) with
+    | [], _ =>
+      simp only [List.flatten_cons, List.nil_append] at h hnd
+      have := pos_lt_of_mem_after hlen' hnd h hy
+      rw [pos_cons_of_not_mem (by simp), pos_cons_of_not_mem (by simp)]; omega
+    | [w], _ =>
+      simp only [List.flatten_cons, List.singleton_append, List.nodup_cons] at h hnd
+      obtain ⟨hw, hnd⟩ := hnd
+      cases l₁ with
+      | nil =>
+        simp only [List.nil_append, List.cons.injEq] at h
+        obtain ⟨e1, e2⟩ := h
+        have hyw : y ≠ w := by intro e; apply hw; rw [e2, ← e]; exact hy
+        rw [← e1, pos_cons_of_mem (by simp), pos_cons_of_not_mem (by simpa using hyw)]; omega
+      | cons a l₁ =>
+        simp only [List.cons_append, List.cons.injEq] at h
+        obtain ⟨_, h⟩ := h
+        have hxw : x ≠ w := by intro e; apply hw; rw [h, ← e]; simp
+        have hyw : y ≠ w := by intro e; apply hw; rw [h, ← e]; simp [hy]
+        have := pos_lt_of_mem_after hlen' hnd h hy
+        rw [pos_cons_of_not_mem (by simpa using hxw), pos_cons_of_not_mem (by simpa using hyw)]
+        omega
+    | _ :: _ :: _, hl => simp at hl
+
 end OPart
 
 end ModularDecomposition
