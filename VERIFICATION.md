@@ -46,6 +46,7 @@ speeds up future sessions.
 | `ModularDecomposition/MDTree.lean` | phase 2 tree: `maxEnd`, `children` (left-to-right scan), `kind` (the `typenoeud` test), `build`, `mdTree`; **`mdTree_isMDTree`** |
 | `ModularDecomposition/Transfer.lean` | `Node.map`, `comap` (pull-back graph), transfer of modules, strong modules and MD trees; `factId_of_isFactorizing`; `treeOfPerm`; **`modular_decomposition_correct`** |
 | `ModularDecomposition/Progress.lean` | progress: `refine_run`, `progress_stable`, `algo1_terminates`; **`modular_decomposition_total`**, `exists_isMDTree` |
+| `ModularDecomposition/Uniqueness.lean` | `Node.Equiv` (equal up to the order of children), laminarity of subtrees, children = maximal strong proper submodules, labels determined by the children; **`IsMDTree.unique`**, **`exists_unique_isMDTree`** |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -89,7 +90,12 @@ nonempty classes":
   class into different classes (`progress_stable`).
 
 As a corollary, every finite nonempty graph has a modular decomposition tree
-(`exists_isMDTree`).
+(`exists_isMDTree`). It is **unique up to the order of children**
+(`IsMDTree.unique`, `exists_unique_isMDTree` in `Uniqueness.lean`). In any MD
+tree, the children of a node are exactly the maximal strong proper submodules
+of its vertex set, and the label is determined by the children: series if every
+two children are fully adjacent, parallel if no two are adjacent, prime if both
+adjacent and non-adjacent pairs occur. So two MD trees match node by node.
 
 ### Fixes to the first draft
 
@@ -188,9 +194,9 @@ tree.
 ## Roadmap
 
 1. **Partitive family theory**: the parts the algorithm needs are done
-   (components, children of a strong module, the prime case). Existence of the
-   MD tree is proved (`exists_isMDTree`). Uniqueness up to child order is not
-   needed for the algorithm.
+   (components, children of a strong module, the prime case). Existence and
+   uniqueness (up to the order of children) of the MD tree are proved
+   (`exists_unique_isMDTree`).
 2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done, and so is the transfer to
    the original graph (`modular_decomposition_correct`). Next is 2D: the
    linear-time stack algorithms (`L2`/`R2` by "algo 9", canonical generator

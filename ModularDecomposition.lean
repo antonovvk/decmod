@@ -11,6 +11,7 @@ import ModularDecomposition.Generator
 import ModularDecomposition.MDTree
 import ModularDecomposition.Transfer
 import ModularDecomposition.Progress
+import ModularDecomposition.Uniqueness
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -40,4 +41,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   (phase 1 then phase 2 gives the MD tree)
 * `ModularDecomposition.Progress` – phase 1 always reaches singleton classes;
   **`modular_decomposition_total`**, `exists_isMDTree`
+* `ModularDecomposition.Uniqueness` – uniqueness of the MD tree up to the order of children,
+  **`exists_unique_isMDTree`**
 -/
