@@ -288,6 +288,150 @@ theorem exists_strong_between {l : List V} (hl : ∀ v, v ∈ l) {S : VSet V}
   intro A hA hAS hprop hne
   exact this _ A hA hAS hprop hne (Nat.le_refl _)
 
+/-! ### Children of a strong module -/
+
+/-- The union of two components of a module is a module. -/
+theorem comp_union_isModule {S : VSet V} (hS : G.IsModule S) (x y : V) :
+    G.IsModule (fun v => G.comp S x v ∨ G.comp S y v) := by
+  intro a' b' z ha hb hz
+  by_cases hzS : S z
+  · have hzx : ¬ G.comp S x z := fun h => hz (Or.inl h)
+    have hzy : ¬ G.comp S y z := fun h => hz (Or.inr h)
+    have na : ¬ G.adj a' z := by
+      rcases ha with h | h
+      · exact comp_no_edge h hzS hzx
+      · exact comp_no_edge h hzS hzy
+    have nb : ¬ G.adj b' z := by
+      rcases hb with h | h
+      · exact comp_no_edge h hzS hzx
+      · exact comp_no_edge h hzS hzy
+    exact ⟨fun h => (na h).elim, fun h => (nb h).elim⟩
+  · have sa : S a' := ha.elim (comp_subset a') (comp_subset a')
+    have sb : S b' := hb.elim (comp_subset b') (comp_subset b')
+    exact hS sa sb hzS
+
+variable (G) in
+/-- `C` is a child of `S` in the modular decomposition tree: a maximal strong
+proper submodule. -/
+structure IsChild (S C : VSet V) : Prop where
+  strong : G.IsStrong C
+  sub : VSet.Subset C S
+  ne : ∃ v, C v
+  proper : ∃ s, S s ∧ ¬ C s
+  max : ∀ T, G.IsStrong T → VSet.Subset C T → VSet.Subset T S → (∃ s, S s ∧ ¬ T s) →
+    VSet.Subset T C
+
+theorem isChild_compl_iff {S C : VSet V} : G.compl.IsChild S C ↔ G.IsChild S C := by
+  constructor
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨(G.isStrong_compl_iff C).1 h1, h2, h3, h4,
+      fun T hT => h5 T ((G.isStrong_compl_iff T).2 hT)⟩
+  · rintro ⟨h1, h2, h3, h4, h5⟩
+    exact ⟨(G.isStrong_compl_iff C).2 h1, h2, h3, h4,
+      fun T hT => h5 T ((G.isStrong_compl_iff T).1 hT)⟩
+
+/-- **Disconnected case: children are the components.** -/
+theorem IsChild.eqv_comp {S C : VSet V} (hS : G.IsStrong S) (hdis : ¬ G.Connected S)
+    (hC : G.IsChild S C) {v : V} (hv : C v) : VSet.Eqv C (G.comp S v) := by
+  have hvS : S v := hC.sub v hv
+  have hK := comp_isStrong hS v
+  -- the component of `v` is proper
+  have hKprop : ∃ s, S s ∧ ¬ G.comp S v s := Classical.byContradiction fun hno => hdis
+    fun x y hx hy =>
+      have hx' : G.comp S v x := Classical.byContradiction fun h => hno ⟨x, hx, h⟩
+      have hy' : G.comp S v y := Classical.byContradiction fun h => hno ⟨y, hy, h⟩
+      hx'.symm.trans hy'
+  -- `C ⊆ K`
+  have hCK : VSet.Subset C (G.comp S v) := by
+    intro c hc
+    refine Classical.byContradiction fun hcK => ?_
+    rcases VSet.not_overlap_iff.1 (hC.strong.2 _ hK.1) with hs | hs | hs
+    · exact hcK (hs c hc)
+    · -- `K ⊊ C`: a component outside `C` gives a module overlapping `C`
+      obtain ⟨s, hsS, hsC⟩ := hC.proper
+      have hE := comp_isStrong hS s
+      have hEC : ∀ m, G.comp S s m → ¬ C m := by
+        intro m hm hmC
+        rcases VSet.not_overlap_iff.1 (hC.strong.2 _ hE.1) with h | h | h
+        · -- `C ⊆ E`: then `E` is the component of `v`
+          have hvE : G.comp S s v := h v hv
+          exact hcK ((comp_eq_of_mem hvE c).2 (h c hc))
+        · exact hsC (h s (mem_comp_self hsS))
+        · exact h m hmC hm
+      apply hC.strong.2 _ (comp_union_isModule hS.1 v s)
+      exact ⟨⟨v, hv, Or.inl (mem_comp_self hvS)⟩,
+        ⟨c, hc, fun h => h.elim hcK (fun h' => hEC c h' hc)⟩,
+        ⟨s, Or.inr (mem_comp_self hsS), hsC⟩⟩
+    · exact hs v hv (mem_comp_self hvS)
+  intro x
+  exact ⟨fun h => hCK x h, fun h => hC.max _ hK hCK comp_subset hKprop x h⟩
+
+/-- In the disconnected case, no edge joins two disjoint children. -/
+theorem IsChild.no_edge {S C D : VSet V} (hS : G.IsStrong S) (hdis : ¬ G.Connected S)
+    (hC : G.IsChild S C) (hD : G.IsChild S D) (hCD : VSet.Disjoint C D) {x y : V}
+    (hx : C x) (hy : D y) : ¬ G.adj x y := by
+  intro h
+  have hy' : G.comp S x y := Reach.single (hC.sub x hx) (hD.sub y hy) h
+  exact hCD y ((hC.eqv_comp hS hdis hx y).2 hy') hy
+
+/-- In the disconnected case, two children form a module together. -/
+theorem IsChild.union_isModule {S C D : VSet V} (hS : G.IsStrong S) (hdis : ¬ G.Connected S)
+    (hC : G.IsChild S C) (hD : G.IsChild S D) :
+    G.IsModule (VSet.union C D) := by
+  obtain ⟨x, hx⟩ := hC.ne
+  obtain ⟨y, hy⟩ := hD.ne
+  refine (comp_union_isModule hS.1 x y).congr fun v => ?_
+  constructor
+  · rintro (h | h)
+    · exact Or.inl ((hC.eqv_comp hS hdis hx v).2 h)
+    · exact Or.inr ((hD.eqv_comp hS hdis hy v).2 h)
+  · rintro (h | h)
+    · exact Or.inl ((hC.eqv_comp hS hdis hx v).1 h)
+    · exact Or.inr ((hD.eqv_comp hS hdis hy v).1 h)
+
+/-- Two disjoint nonempty modules covering `S` make `G[S]` or its complement
+disconnected. -/
+theorem not_connected_of_disjoint_cover {S C D : VSet V} (hC : G.IsModule C)
+    (hD : G.IsModule D) (hCD : VSet.Disjoint C D) (hS : ∀ v, S v ↔ C v ∨ D v)
+    {c0 d0 : V} (hc0 : C c0) (hd0 : D d0) :
+    ¬ G.Connected S ∨ ¬ G.compl.Connected S := by
+  have key : ∀ x y, C x → D y → (G.adj x y ↔ G.adj c0 d0) := by
+    intro x y hx hy
+    have h1 : G.adj x y ↔ G.adj c0 y := hC hx hc0 (fun h => hCD y h hy)
+    have h2 : G.adj y c0 ↔ G.adj d0 c0 := hD hy hd0 (fun h => hCD c0 hc0 h)
+    exact h1.trans ⟨fun h => G.symm (h2.1 (G.symm h)), fun h => G.symm (h2.2 (G.symm h))⟩
+  have hcov : ∀ v, S v → C v ∨ D v := fun v hv => (hS v).1 hv
+  have hXY : ∀ a, C a → ¬ D a := fun a ha hd => hCD a ha hd
+  have hc0S : S c0 := (hS c0).2 (Or.inl hc0)
+  have hd0S : S d0 := (hS d0).2 (Or.inr hd0)
+  by_cases h : G.adj c0 d0
+  · right
+    exact not_connected_of_no_edges (G := G.compl) hcov
+      (fun a b ha hb hab => hab.1 ((key a b ha hb).2 h)) hXY hc0S hc0 hd0S hd0
+  · left
+    exact not_connected_of_no_edges hcov
+      (fun a b ha hb hab => h ((key a b ha hb).1 hab)) hXY hc0S hc0 hd0S hd0
+
+/-- **Prime case: two disjoint children never form a module.** -/
+theorem IsChild.union_not_module {l : List V} (hl : ∀ v, v ∈ l) {S C D : VSet V}
+    (hS : G.IsStrong S) (hc : G.Connected S) (hc' : G.compl.Connected S)
+    (hC : G.IsChild S C) (hD : G.IsChild S D) (hCD : VSet.Disjoint C D) :
+    ¬ G.IsModule (VSet.union C D) := by
+  intro hU
+  obtain ⟨c0, hc0⟩ := hC.ne
+  obtain ⟨d0, hd0⟩ := hD.ne
+  by_cases hall : ∃ s, S s ∧ ¬ VSet.union C D s
+  · obtain ⟨T, hT, hUT, hTS, hTp⟩ := exists_strong_between hl hS hc hc' _ hU
+      (fun v hv => hv.elim (hC.sub v) (hD.sub v)) hall ⟨c0, Or.inl hc0⟩
+    have := hC.max T hT (fun v hv => hUT v (Or.inl hv)) hTS hTp d0 (hUT d0 (Or.inr hd0))
+    exact hCD d0 this hd0
+  · have hcov : ∀ v, S v ↔ C v ∨ D v := fun v =>
+      ⟨fun hv => Classical.byContradiction fun h => hall ⟨v, hv, h⟩,
+       fun h => h.elim (hC.sub v) (hD.sub v)⟩
+    rcases not_connected_of_disjoint_cover hC.strong.1 hD.strong.1 hCD hcov hc0 hd0 with h | h
+    · exact h hc
+    · exact h hc'
+
 end Graph
 
 end ModularDecomposition

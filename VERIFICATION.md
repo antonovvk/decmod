@@ -43,6 +43,7 @@ speeds up future sessions.
 | `ModularDecomposition/Connectivity.lean` | `Reach`, components; `comp_isStrong`; `not_connected_of_overlap`; `exists_minimal_strong`; prime case `exists_strong_between` |
 | `ModularDecomposition/StrongIntervals.lean` | graphs on `Fin n` in permutation order, `rng i j`, `FactId`; **`isStrong_rng_iff`** |
 | `ModularDecomposition/Generator.lean` | `Cut`, first/last cutters `fc`/`lc` (= `ps`/`ds`), generator `R2`/`L2`; **`isModule_rng_iff_gen`** |
+| `ModularDecomposition/MDTree.lean` | phase 2 tree: `maxEnd`, `children` (left-to-right scan), `kind` (the `typenoeud` test), `build`, `mdTree`; **`mdTree_isMDTree`** |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -111,7 +112,7 @@ position in the factorizing permutation (a graph on `Fin n`, intervals
 |---|---|---|---|
 | 2A | `ps`/`ds` (first/last cutter of each pair), generator `L2`/`R2`, test `L2[j] ≤ i ∧ j ≤ R2[i]` | `fc`, `lc`, `R2`, `L2`, `isModule_rng_iff_gen` (holds for **any** order) | done (specification; `R2`/`L2` by direct search) |
 | 2B | Algo 6: strong intervals = module intervals overlapping no module interval | `isStrong_rng_iff` (needs a factorizing order) | done |
-| 2C | inclusion tree of the strong intervals; `typenoeud`: the node is degenerate iff the first two children form a module, then series or parallel by adjacency, otherwise prime | — | next |
+| 2C | inclusion tree of the strong intervals; `typenoeud`: the node is degenerate iff the first two children form a module, then series or parallel by adjacency, otherwise prime | `children`, `kind`, `build`, `mdTree`; **`mdTree_isMDTree`** | done |
 | 2D | linear-time computations: stack "algo 9" for `L2`/`R2`, canonical generator `L`/`R` (Algos 3, 5), Algo 6 with bucket sort | — | to do |
 
 2B is the key mathematical fact. If a module interval `M` is not strong, take
@@ -121,11 +122,26 @@ If `G[S]` is disconnected, the component at the end of `M` together with the
 next component is a module interval that overlaps `M`. The complement case is
 symmetric.
 
-What remains for 2C: in the disconnected (co-disconnected) case the children of
-a node are its components (co-components); in the prime case they are its
-maximal proper modules, and there are at least 3 of them. From this, the test
-in `typenoeud` gives the right label, and the tree of strong intervals
-satisfies `IsMDTree`.
+2C. The children of the node `[i, j]` are found by a left-to-right scan: from
+position `p`, take the longest strong proper interval `[p, q]`, then continue
+from `q + 1`. The invariant is that no proper strong subinterval straddles the
+current position. This yields exactly the maximal strong proper submodules, and
+they partition `[i, j]`. For the labels (`Connectivity.lean`):
+
+* if `G[S]` is disconnected, every child is a connected component (`IsChild.eqv_comp`),
+  so two children form a module and no edge joins them: parallel;
+* if the complement is disconnected, the same holds in the complement: series;
+* if both are connected, two children never form a module
+  (`IsChild.union_not_module`), and connectivity gives both an adjacent and a
+  non-adjacent pair of children: prime.
+
+So `typenoeud`'s test (the module test on the first two children, then adjacency
+between the first vertex of the first child and the last vertex of the second
+child) gives the right label.
+
+In the proof, strong intervals are chosen classically. Pass 2D has to show that
+`dm.c`'s linear-time stack procedures compute the same intervals and the same
+tree.
 
 ## Roadmap
 
@@ -133,9 +149,11 @@ satisfies `IsMDTree`.
    maximal strong modules partition `V`; quotient graph; Gallai's theorem
    (quotient is edgeless, complete or prime); existence and uniqueness of the
    MD tree (`∃! t, IsMDTree G t` up to child order).
-2. **Phase 2 (`algo2`)**: 2A and 2B are done; 2C (tree and labels) and 2D
-   (linear-time stack algorithms) are next. Goal:
-   `FactId G → IsMDTree G (algo2 G)`.
+2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done (`mdTree_isMDTree`). Next:
+   2D (linear-time stack algorithms), and transferring the result from the
+   positional graph on `Fin n` back to a graph on `V` with permutation `σ`.
+   That transfer gives the full statement: `algo1` then `algo2` produce the MD
+   tree.
 3. **Phase 1 (`algo1`)**: done at the level of the abstract machine
    (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` and progress
    (see above).

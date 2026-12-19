@@ -8,6 +8,7 @@ import ModularDecomposition.Algo1
 import ModularDecomposition.Connectivity
 import ModularDecomposition.StrongIntervals
 import ModularDecomposition.Generator
+import ModularDecomposition.MDTree
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -31,4 +32,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   overlapping no module interval
 * `ModularDecomposition.Generator` – phase 2 first pass: cutters `fc/lc`, generator `R2/L2`,
   module-interval test of `algo2`
+* `ModularDecomposition.MDTree` – phase 2 tree: children scan, `typenoeud` labels,
+  `mdTree_isMDTree`
 -/
