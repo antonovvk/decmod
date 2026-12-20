@@ -12,6 +12,8 @@ import ModularDecomposition.MDTree
 import ModularDecomposition.Transfer
 import ModularDecomposition.Progress
 import ModularDecomposition.Uniqueness
+import ModularDecomposition.LinearGen
+import ModularDecomposition.Canonical
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -43,4 +45,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   **`modular_decomposition_total`**, `exists_isMDTree`
 * `ModularDecomposition.Uniqueness` – uniqueness of the MD tree up to the order of children,
   **`exists_unique_isMDTree`**
+* `ModularDecomposition.LinearGen` – linear stack sweeps for `R2`/`L2` ("algo 9")
+* `ModularDecomposition.Canonical` – canonical generator `R`/`L` (Algos 3 and 5)
 -/

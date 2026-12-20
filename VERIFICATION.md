@@ -47,6 +47,9 @@ speeds up future sessions.
 | `ModularDecomposition/Transfer.lean` | `Node.map`, `comap` (pull-back graph), transfer of modules, strong modules and MD trees; `factId_of_isFactorizing`; `treeOfPerm`; **`modular_decomposition_correct`** |
 | `ModularDecomposition/Progress.lean` | progress: `refine_run`, `progress_stable`, `algo1_terminates`; **`modular_decomposition_total`**, `exists_isMDTree` |
 | `ModularDecomposition/Uniqueness.lean` | `Node.Equiv` (equal up to the order of children), laminarity of subtrees, children = maximal strong proper submodules, labels determined by the children; **`IsMDTree.unique`**, **`exists_unique_isMDTree`** |
+| `ModularDecomposition/LinearGen.lean` | 2D: `ps`/`ds`, stack sweeps `r2Stack`/`l2Stack` ("algo 9"); **`r2Stack_eq`**, **`l2Stack_eq`** |
+| `ModularDecomposition/Canonical.lean` | 2D: Algo 3 (`supR`, `supL`), Algo 5 (`canonR`, `canonL`); **`canonR_supR`**, **`canonL_supL`** (largest/smallest module interval from each position) |
+| `tools/algo2_check.py` | brute-force check of all `algo2` passes (algo 9, 3, 5, 6) against their specifications |
 | `tools/mfpo_check.py` | brute-force search used to find the right invariant for phase 1 |
 
 Status: everything builds with no `sorry`; axioms used are only
@@ -161,7 +164,7 @@ position in the factorizing permutation (a graph on `Fin n`, intervals
 | 2A | `ps`/`ds` (first/last cutter of each pair), generator `L2`/`R2`, test `L2[j] ≤ i ∧ j ≤ R2[i]` | `fc`, `lc`, `R2`, `L2`, `isModule_rng_iff_gen` (holds for **any** order) | done (specification; `R2`/`L2` by direct search) |
 | 2B | Algo 6: strong intervals = module intervals overlapping no module interval | `isStrong_rng_iff` (needs a factorizing order) | done |
 | 2C | inclusion tree of the strong intervals; `typenoeud`: the node is degenerate iff the first two children form a module, then series or parallel by adjacency, otherwise prime | `children`, `kind`, `build`, `mdTree`; **`mdTree_isMDTree`** | done |
-| 2D | linear-time computations: stack "algo 9" for `L2`/`R2`, canonical generator `L`/`R` (Algos 3, 5), Algo 6 with bucket sort | — | to do |
+| 2D | linear-time computations: stack "algo 9" for `L2`/`R2`, canonical generator `L`/`R` (Algos 3, 5), Algo 6 with bucket sort | `r2Stack_eq`, `l2Stack_eq`, `canonR_supR`, `canonL_supL` | algo 9, 3, 5 done; Algo 6/7 next |
 
 2B is the key mathematical fact. If a module interval `M` is not strong, take
 the minimal strong module `S ⊋ M`. If `G[S]` and its complement are both
@@ -198,9 +201,20 @@ tree.
    uniqueness (up to the order of children) of the MD tree are proved
    (`exists_unique_isMDTree`).
 2. **Phase 2 (`algo2`)**: 2A, 2B and 2C are done, and so is the transfer to
-   the original graph (`modular_decomposition_correct`). Next is 2D: the
-   linear-time stack algorithms (`L2`/`R2` by "algo 9", canonical generator
-   `L`/`R`, Algo 6), shown to compute the same strong intervals.
+   the original graph (`modular_decomposition_correct`). 2D: "algo 9" and
+   Algos 3 and 5 are done. Still open:
+   * **Algo 6** (strong intervals by parenthesis matching). Planned proof: (a) a
+     stack matching always returns the unique laminar multiset of intervals
+     with the given numbers of starts and ends; (b) the multiset `P*` consisting
+     of the root twice, plus for every node `N` with children `C₁ … C_m`:
+     if `N` is prime, `C₁, C_m` once and the middle children twice; if `N` is
+     degenerate, every child once and `N` itself `m - 2` more times. `P*` is
+     laminar, uses only strong intervals, contains all of them, and has exactly
+     the starts `1 + #{j : L[j] = x}` and ends `1 + #{i : R[i] = y}` that Algo 6
+     produces. (Checked by `tools/algo2_check.py`.)
+   * **Algo 7** (tree from the strong intervals sorted by left end ascending,
+     right end descending) = the `children` scan of `MDTree.lean`.
+   * the first pass (`ps`/`ds` from sorted adjacency lists).
 3. **Progress / termination of phase 1**: done (`modular_decomposition_total`).
 4. **Phase 1 (`algo1`)**: done at the level of the abstract machine
    (`algo1_correct`). Still needed: the pivot scheduling of `dm.c` (Hopcroft
