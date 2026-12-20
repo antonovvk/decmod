@@ -16,6 +16,8 @@ import ModularDecomposition.LinearGen
 import ModularDecomposition.Canonical
 import ModularDecomposition.StackMatch
 import ModularDecomposition.Algo6
+import ModularDecomposition.Algo7
+import ModularDecomposition.Pipeline
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -51,4 +53,7 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
 * `ModularDecomposition.Canonical` – canonical generator `R`/`L` (Algos 3 and 5)
 * `ModularDecomposition.StackMatch` – stack matching of a sorted token list recovers a laminar family
 * `ModularDecomposition.Algo6` – Algo 6 returns exactly the strong intervals (`algo6_canonical`)
+* `ModularDecomposition.Algo7` – sorting + Algo 7 + `typenoeud`: the computed tree `algo2Tree`
+  equals `mdTree` (`algo2Tree_eq`, `algo2Tree_isMDTree`)
+* `ModularDecomposition.Pipeline` – computed phase 2 on the original graph; **`computed_correct`**
 -/
