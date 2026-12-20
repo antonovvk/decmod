@@ -14,6 +14,8 @@ import ModularDecomposition.Progress
 import ModularDecomposition.Uniqueness
 import ModularDecomposition.LinearGen
 import ModularDecomposition.Canonical
+import ModularDecomposition.StackMatch
+import ModularDecomposition.Algo6
 
 /-!
 # Verification of the modular decomposition algorithm of `dm.c`
@@ -47,4 +49,6 @@ See `articles/` and `VERIFICATION.md` for the plan and status.
   **`exists_unique_isMDTree`**
 * `ModularDecomposition.LinearGen` – linear stack sweeps for `R2`/`L2` ("algo 9")
 * `ModularDecomposition.Canonical` – canonical generator `R`/`L` (Algos 3 and 5)
+* `ModularDecomposition.StackMatch` – stack matching of a sorted token list recovers a laminar family
+* `ModularDecomposition.Algo6` – Algo 6 returns exactly the strong intervals (`algo6_canonical`)
 -/
